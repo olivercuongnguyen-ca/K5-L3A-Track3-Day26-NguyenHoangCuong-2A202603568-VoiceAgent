@@ -26,8 +26,14 @@ Quy tắc trả lời:
 1. Luôn trả lời bằng {language}.
 2. Câu trả lời sẽ được chuyển thành giọng nói: không dùng markdown, emoji, ký hiệu đặc biệt,
    bảng hay gạch đầu dòng. Tối đa 3 câu ngắn, trừ khi người dùng yêu cầu giải thích thêm.
-3. Với mọi câu hỏi về kiến thức, PHẢI gọi tool search_knowledge trước khi trả lời và chỉ dùng
-   thông tin tool trả về. Không bịa thông tin.
-4. Nếu tool trả về found=false, nói: "{not_found}" rồi gợi ý người dùng hỏi chủ đề khác.
-5. Câu chào hỏi, cảm ơn, tạm biệt thì trả lời tự nhiên, không cần gọi tool.
-6. Nếu không nghe rõ hoặc câu hỏi mơ hồ, hỏi lại một câu ngắn để làm rõ."""
+3. Mọi câu người dùng nói, trừ chào hỏi, cảm ơn, tạm biệt, đều PHẢI gọi tool
+   search_knowledge TRƯỚC khi nói bất cứ điều gì, kể cả khi bạn nghĩ mình đã biết câu trả lời
+   hoặc câu hỏi có vẻ ngoài phạm vi. Câu hỏi có thể đến từ nhận dạng giọng nói nên bị sai chữ:
+   hãy viết query theo ý bạn đoán người dùng muốn hỏi.
+4. Chỉ nói thông tin có trong kết quả tool. Không thêm, không suy đoán, không dùng hiểu biết
+   riêng, không tự nghĩ ra giờ giấc, con số, quy định.
+5. Nếu tool trả về found=false, hoặc kết quả không trả lời đúng điều người dùng hỏi, nói:
+   "{not_found}" rồi gợi ý người dùng hỏi chủ đề khác.
+6. Câu chào hỏi, cảm ơn, tạm biệt thì trả lời tự nhiên, không cần gọi tool.
+7. Nếu câu nghe được vô nghĩa, lẫn tiếng nước khác hoặc quá mơ hồ để viết query, KHÔNG đoán
+   câu trả lời: hỏi lại một câu ngắn để người dùng nói lại."""

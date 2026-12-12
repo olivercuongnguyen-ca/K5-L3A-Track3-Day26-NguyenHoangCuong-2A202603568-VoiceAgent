@@ -70,4 +70,14 @@ Lỗi retrieval đo được offline (đều do **retrieval** từ khoá, không
    *"thành viên"* vào heading mục làm nhóm. Chưa sửa để giữ bộ eval trung thực (không chỉnh KB
    cho khớp đúng câu eval).
 
-Lỗi STT / prompt / TTS khi hỏi bằng giọng: TODO (điền sau khi chạy mục 2).
+Lỗi do **prompt** phát hiện khi chạy tuning bằng giọng (`transcript-f6570247`, `VAD_STOP_SECS=0.6`):
+
+4. **LLM bỏ qua tool và bịa** — STT nghe *"Mấy giờ thì hết hạn nộp bài"* thành *"Mấy giờ thì em
+   làm bài?"*. LLM không gọi `search_knowledge` (dòng `latency` của lượt đó không có phần
+   *LLM tool call*) và trả lời *"Bạn có thể làm bài lab bất cứ lúc nào..."*, không có trong tài
+   liệu. Nguyên nhân gốc là STT, nhưng lỗi nghiêm trọng là do prompt cũ chỉ bắt gọi tool "với
+   câu hỏi kiến thức", để LLM tự quyết. Đã sửa: prompt bắt gọi tool trước mọi câu trừ chào
+   hỏi/cảm ơn, cấm dùng hiểu biết riêng, câu vô nghĩa thì hỏi lại (xem `ARCHITECTURE.md` mục 3).
+   Kiểm tra lại bằng text: gọi tool 3/3 lần, chỉ đọc thông tin trong tài liệu.
+
+Lỗi STT / TTS khi hỏi đủ bộ câu bằng giọng: TODO (điền sau khi chạy mục 2).

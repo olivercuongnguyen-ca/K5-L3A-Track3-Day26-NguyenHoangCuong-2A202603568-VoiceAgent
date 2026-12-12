@@ -93,6 +93,17 @@ def test_system_prompt_enforces_voice_and_grounding(base_env):
     assert "markdown" in prompt
 
 
+def test_system_prompt_forbids_answering_without_tool(base_env):
+    """Lỗi thật ở transcript-f6570247: STT nghe sai, LLM bỏ qua tool và bịa câu trả lời."""
+    prompt = build_system_prompt(load_config(base_env))
+    assert "TRƯỚC khi nói bất cứ điều gì" in prompt
+    assert "kể cả khi bạn nghĩ mình đã biết" in prompt
+    assert "không dùng hiểu biết" in prompt
+    assert "nhận dạng giọng nói" in prompt  # query phải sửa lỗi STT, không trả lời theo chữ sai
+    assert "Xin lỗi, mình chưa có thông tin này trong tài liệu." in prompt
+    assert "hỏi lại" in prompt
+
+
 def test_llm_uses_gateway_key(base_env):
     cfg = load_config(
         {**base_env, "LLM_BASE_URL": "https://gateway.example/v1", "LLM_API_KEY": "sk-gw-key"}

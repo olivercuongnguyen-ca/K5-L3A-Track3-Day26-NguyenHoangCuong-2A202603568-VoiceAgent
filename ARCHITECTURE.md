@@ -49,10 +49,20 @@ Agent đổi tên, câu chào và persona qua `.env` (`AGENT_NAME=Trợ lý Lab 
 
 ## 3. Grounding và an toàn
 
-- **System prompt** (`src/voice_agent/prompts.py`): bắt buộc gọi `search_knowledge` trước mọi câu
-  hỏi kiến thức và chỉ dùng kết quả tool trả về; tối đa 3 câu ngắn; cấm markdown, emoji, bảng,
+- **System prompt** (`src/voice_agent/prompts.py`): tối đa 3 câu ngắn; cấm markdown, emoji, bảng,
   gạch đầu dòng vì câu trả lời được đọc thành tiếng; chào hỏi/cảm ơn thì trả lời tự nhiên không
-  gọi tool; câu mơ hồ thì hỏi lại một câu ngắn.
+  gọi tool.
+- **Siết grounding sau thí nghiệm #1.** Bản gốc chỉ bắt gọi tool "với câu hỏi kiến thức". Ở
+  `transcript-f6570247`, STT nghe *"Mấy giờ thì em làm bài?"*, LLM tự coi là không cần tool và bịa
+  *"làm bài lúc nào cũng được"*. Prompt mới: mọi câu trừ chào hỏi/cảm ơn/tạm biệt phải gọi
+  `search_knowledge` **trước khi nói bất cứ điều gì**, kể cả khi nghĩ đã biết hoặc câu có vẻ ngoài
+  phạm vi; query viết theo ý đoán vì chữ STT có thể sai; chỉ nói thông tin trong kết quả tool;
+  kết quả không trả lời đúng câu hỏi thì coi như `found=false`; câu vô nghĩa/lẫn tiếng nước khác
+  thì hỏi lại, không đoán. Test: `test_system_prompt_forbids_answering_without_tool`.
+  Kiểm tra bằng text với `gpt-4.1-mini` (cùng câu chào trong ngữ cảnh): câu nghe sai trên gọi tool
+  3/3 lần và chỉ đọc lịch checkpoint/deadline từ tài liệu; *"Lỡ đẩy key lên github"* trả lời đúng 2/2
+  (LLM viết lại query nên vượt được lỗi retrieval); câu vô nghĩa → hỏi lại; *"giá vàng"* → gọi tool
+  rồi từ chối; *"cảm ơn"* → không gọi tool.
 - **`found=false`**: tool trả `{"found": false, "results": []}` nên LLM không có dữ liệu nào để
   "dựa vào"; prompt buộc trả lời đúng câu *"Xin lỗi, mình chưa có thông tin này trong tài
   liệu."* rồi gợi ý chủ đề khác. Persona bổ sung: câu không liên quan tới lab thì gợi ý hỏi coach.
@@ -75,7 +85,8 @@ Agent đổi tên, câu chào và persona qua `.env` (`AGENT_NAME=Trợ lý Lab 
 Đo latency = từ lúc ngừng nói đến lúc nghe tiếng đầu tiên của bot. Số đo lấy tự động: mỗi lượt
 `UserBotLatencyObserver` ghi một dòng `latency` vào transcript (tính từ lúc người dùng thật sự
 ngừng nói = thời điểm VAD chốt trừ `VAD_STOP_SECS`). Sau mỗi cấu hình chạy
-`voice-agent latency` để lấy TB và p90. Mỗi cấu hình hỏi cùng 6 câu:
+`voice-agent latency` để lấy TB và p90. Mỗi cấu hình hỏi cùng 6 câu. #0–#2 chạy với prompt gốc; #3 chạy sau khi siết prompt (mục 3), nên
+#3 khác #1 ở hai điểm: `LLM_MAX_TOKENS` và prompt.
 
 1. "Mấy giờ thì hết hạn nộp bài?" 2. "Video demo cần quay những gì?" 3. "Ờ... cho mình hỏi là
 nhóm được tối đa mấy người?" (có ngập ngừng) 4. "Lỡ đẩy key lên GitHub thì sao?"
@@ -83,10 +94,22 @@ nhóm được tối đa mấy người?" (có ngập ngừng) 4. "Lỡ đẩy k
 
 | # | Thay đổi so với baseline | Latency TB (s) | Số lần bị cắt lời | Đúng / tổng | Nhận xét |
 | --- | --- | ---: | ---: | ---: | --- |
-| 0 | Baseline (`.env.example`) | TODO | TODO | TODO | TODO |
-| 1 | `VAD_STOP_SECS=0.6` | TODO | TODO | TODO | TODO |
-| 2 | `VAD_STOP_SECS=1.0` | TODO | TODO | TODO | TODO |
-| 3 | Cấu hình tốt nhất ở trên + `LLM_MAX_TOKENS=150` | TODO | TODO | TODO | TODO |
+| 0 | Baseline (`.env.example`, `VAD_STOP_SECS=0.2`) — `transcript-7d8be63b` | 4.98 (p90 6.40) | 0 | 5/6 | Câu *"Lỡ đẩy key lên github"* bị từ chối dù có trong tài liệu (lỗi retrieval, khớp phân tích offline). Không bị cắt lời kể cả câu *"Cho mình hỏi là..."* |
+| 1 | `VAD_STOP_SECS=0.6` — `transcript-f6570247` | 4.55 (p90 5.97) | 0 | 4/6 | STT nghe *"Mấy giờ thì em làm bài?"*, LLM **không gọi tool và bịa** (*"làm bài lúc nào cũng được"*). Câu key vẫn bị từ chối. Câu có ngập ngừng *"Ờ... cho mình hỏi..."* không bị cắt |
+| 2 | `VAD_STOP_SECS=1.0` — `transcript-5ac37f71` | 5.78 (p90 7.80) | 0 | 6/6 | Chậm nhất: chờ im lặng tăng lên 1.0s. Một lượt STT ra chữ vô nghĩa (tiếng nước khác), bot hỏi lại đúng quy tắc. Câu key lần này trả lời đúng nhờ LLM viết lại query có *"API key"* |
+| 3 | #1 (`VAD_STOP_SECS=0.6`) + `LLM_MAX_TOKENS=150` + prompt grounding chặt hơn (mục 3) | TODO | TODO | TODO | TODO |
+
+Phân rã latency trung bình mỗi lượt (từ dòng `latency` trong transcript, giây):
+
+| Phần | #0 (0.2) | #1 (0.6) | #2 (1.0) |
+| --- | ---: | ---: | ---: |
+| Chờ im lặng (endpointing wait) | 0.20 | 0.60 | 1.00 |
+| Turn detection (smart-turn) | 0.28 | 0.02 | 0.15 |
+| STT (transcription) | 1.41 | 1.10 | 1.31 |
+| LLM inference | 0.94 | 0.88 | 1.05 |
+| Gọi tool `search_knowledge` | 0.27 | 0.28 | 0.26 |
+| Gom câu cho TTS | 0.34 | 0.30 | 0.40 |
+| TTS âm thanh đầu | 0.79 | 0.87 | 0.91 |
 
 Kết luận cấu hình chốt và trade-off: TODO
 
@@ -95,7 +118,7 @@ Kết luận cấu hình chốt và trade-off: TODO
 | Tình huống | Hành vi mong muốn | Đã kiểm tra? |
 | --- | --- | --- |
 | Câu hỏi ngoài tài liệu | Từ chối lịch sự, gợi ý chủ đề khác hoặc hỏi coach | Offline: 5/5 câu ngoài phạm vi trả `found=false` (`voice-agent eval`). Bằng giọng: TODO |
-| STT nghe sai / câu mơ hồ | Hỏi lại một câu ngắn | TODO |
+| STT nghe sai / câu mơ hồ | Hỏi lại một câu ngắn | Một phần: `transcript-5ac37f71` STT ra chữ vô nghĩa → bot *"Bạn vui lòng nói lại câu hỏi rõ hơn"* (đúng). Nhưng `transcript-f6570247` STT nghe sai thành câu có nghĩa → LLM bịa, không hỏi lại (lỗi) → đã siết prompt (mục 3), kiểm tra lại bằng text: gọi tool 3/3 lần, không bịa |
 | Người dùng ngắt lời | Bot dừng phát ngay, nghe câu mới; lượt bị cắt ghi `interrupted=true` trong transcript, `voice-agent latency` đếm "bot bị ngắt" | TODO |
 | Provider lỗi 401/429/timeout | Phát hiện trước khi chạy: `voice-agent check --online` báo rõ lỗi; `voice-agent run` từ chối chạy khi thiếu key | Có: key giả → `✗ openai: key bị từ chối (HTTP 401)`, exit code 1. Lỗi giữa phiên chỉ hiện trong log terminal |
 | Người dùng im lặng lâu | Bot chờ, không tự nói; người dùng nói tiếp thì trả lời bình thường (chưa làm bài nâng cao D) | TODO |
