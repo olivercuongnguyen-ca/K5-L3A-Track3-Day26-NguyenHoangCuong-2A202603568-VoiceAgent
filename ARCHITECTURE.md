@@ -21,7 +21,7 @@ gõ code hoặc chạy lệnh, không muốn mở lại 6 file tài liệu.
 (thời tiết, giá vàng, tỷ giá...) → từ chối và gợi ý hỏi coach hoặc hỏi về quy định lab.
 
 ```text
-Mic ─► WebRTC ─► Silero VAD ─► STT (gpt-4o-transcribe) ─► user aggregator ─► LLM (claude-haiku-5-5 qua gateway)
+Mic ─► WebRTC ─► Silero VAD ─► STT (gpt-4o-transcribe) ─► user aggregator ─► LLM (gpt-4.1-mini)
                                                                               │   ▲
                                                           search_knowledge ◄──┘   │ kết quả JSON
                                                           (knowledge/faq.md, 25 mục)
@@ -39,7 +39,7 @@ File chính: pipeline ở `src/voice_agent/bot.py`, tool ở `src/voice_agent/to
 | Thành phần | Provider / model | Tham số chính | Lý do chọn |
 | --- | --- | --- | --- |
 | STT | OpenAI `gpt-4o-transcribe` | `AGENT_LANGUAGE=vi` | Chỉ cần một OpenAI key; nhận dạng tiếng Việt tốt, nghe được từ mượn tiếng Anh như "deadline", "repo", "commit" |
-| LLM | `claude-haiku-5-5` qua LiteLLM gateway tương thích OpenAI (`LLM_PROVIDER=openai`, `LLM_BASE_URL`, key riêng `LLM_API_KEY`) | `temperature=0.3`, `max_tokens=300` | Thử function calling qua gateway: `claude-haiku-5-5` và `gemini-3.5-flash-lite` đều gọi `search_knowledge`, `claude-haiku-4-5` trả lời luôn mà không gọi tool (vi phạm grounding) nên loại. Model nhỏ để token đầu nhanh; temperature thấp để bám tài liệu |
+| LLM | OpenAI `gpt-4.1-mini` | `temperature=0.3`, `max_tokens=300` | Cả pipeline chỉ cần một OpenAI key; hỗ trợ function calling ổn định, token đầu nhanh; temperature thấp để bám tài liệu |
 | TTS | OpenAI `gpt-realtime-2.1-mini` | `voice=marin`, `speed=1.0`, instructions đọc tiếng Việt | Streaming, giọng tiếng Việt rõ |
 | VAD / turn-taking | Silero VAD + smart-turn của Pipecat | `VAD_STOP_SECS`, `VAD_CONFIDENCE=0.7`, `ALLOW_INTERRUPTIONS=true` | Giá trị `VAD_STOP_SECS` chốt theo kết quả mục 4: TODO |
 | Knowledge base | 25 mục, viết lại từ tài liệu lab | `KB_TOP_K=3`, `KB_MIN_SCORE=0.2` | Retrieval offline 87% (26/30), 5/5 câu ngoài phạm vi có điểm 0.00 nên ngưỡng 0.2 vừa đủ an toàn |
@@ -103,9 +103,8 @@ Kết luận cấu hình chốt và trade-off: TODO
 ## 6. Reproducibility
 
 - Python 3.12.16, `pipecat-ai` 1.18.0 (cài bằng `python -m pip install -e ".[dev]"`).
-- Model: STT `gpt-4o-transcribe`, LLM `claude-haiku-5-5` qua LiteLLM gateway (`LLM_BASE_URL`), TTS
-  `gpt-realtime-2.1-mini` voice `marin`. Model audio của gateway (`gemini-3.5-transcribe`, Gemini TTS)
-  trả HTTP 500 khi thử nên STT/TTS không đi qua gateway.
+- Model: STT `gpt-4o-transcribe`, LLM `gpt-4.1-mini`, TTS `gpt-realtime-2.1-mini` voice `marin`
+  (cả ba dùng chung một `OPENAI_API_KEY`).
 - Phần cứng: MacBook Apple M1, macOS 15.0, Chrome, micro và loa/tai nghe: TODO.
 - Mạng khi đo latency: TODO (Wi-Fi/cáp, vị trí).
 - Lệnh: `voice-agent check --online` → `voice-agent run` → mở `http://localhost:7860/client`
