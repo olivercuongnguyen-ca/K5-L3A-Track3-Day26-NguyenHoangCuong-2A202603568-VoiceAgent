@@ -54,6 +54,9 @@ class AgentConfig:
     llm_provider: str = "openai"
     llm_model: str = ""
     llm_base_url: str = ""
+    # Key riêng cho endpoint LLM_BASE_URL (gateway như LiteLLM/OpenRouter). Để trống thì
+    # dùng OPENAI_API_KEY như cũ.
+    llm_api_key: str = field(default="", repr=False)
     llm_temperature: float = 0.3
     llm_max_tokens: int = 300
 
@@ -79,11 +82,23 @@ class AgentConfig:
         provider = getattr(self, f"{kind}_provider")
         return explicit or DEFAULT_MODELS.get((kind, provider), "")
 
+    def uses_llm_gateway_key(self) -> bool:
+        """LLM đi qua LLM_BASE_URL bằng LLM_API_KEY riêng, không cần key của provider."""
+        return bool(self.llm_base_url) and self.llm_api_key.strip() not in PLACEHOLDER_KEYS
+
     def required_providers(self) -> set[str]:
-        return {self.llm_provider, self.stt_provider, self.tts_provider}
+        """Provider cần API key riêng (LLM qua gateway có key riêng thì không tính)."""
+        providers = {self.stt_provider, self.tts_provider}
+        if not self.uses_llm_gateway_key():
+            providers.add(self.llm_provider)
+        return providers
 
     def api_key(self, provider: str) -> str:
         return self.api_keys.get(provider, "")
+
+    def llm_key(self) -> str:
+        """Key gửi tới LLM: LLM_API_KEY khi dùng gateway, ngược lại key của provider."""
+        return self.llm_api_key if self.uses_llm_gateway_key() else self.api_key(self.llm_provider)
 
     def validate(self) -> None:
         """Ném ConfigError nếu cấu hình sai. Gom hết lỗi vào một thông báo."""
@@ -105,6 +120,12 @@ class AgentConfig:
             errors.append(f"KNOWLEDGE_PATH không tồn tại: {self.knowledge_path}")
         if self.tts_provider == "cartesia" and not _looks_like_uuid(self.tts_voice):
             errors.append("TTS_VOICE với cartesia phải là voice id dạng UUID")
+        if self.llm_base_url and self.llm_provider != "openai":
+            errors.append(
+                "LLM_BASE_URL chỉ dùng với LLM_PROVIDER=openai (endpoint tương thích OpenAI)"
+            )
+        if self.llm_api_key.strip() and not self.llm_base_url:
+            errors.append("LLM_API_KEY chỉ dùng cùng LLM_BASE_URL")
 
         for provider in sorted(self.required_providers()):
             env_name = API_KEY_ENV.get(provider)
@@ -131,6 +152,11 @@ class AgentConfig:
                 API_KEY_ENV[p]: mask_secret(self.api_key(p))
                 for p in sorted(self.required_providers())
             },
+            **(
+                {"LLM_API_KEY": mask_secret(self.llm_api_key)}
+                if self.uses_llm_gateway_key()
+                else {}
+            ),
         }
 
 
@@ -162,6 +188,7 @@ def load_config(env: Mapping[str, str] | None = None) -> AgentConfig:
         llm_provider=get("LLM_PROVIDER", "openai").lower() or "openai",
         llm_model=get("LLM_MODEL"),
         llm_base_url=get("LLM_BASE_URL"),
+        llm_api_key=get("LLM_API_KEY"),
         llm_temperature=_parse(errors, "LLM_TEMPERATURE", get("LLM_TEMPERATURE", "0.3"), float),
         llm_max_tokens=_parse(errors, "LLM_MAX_TOKENS", get("LLM_MAX_TOKENS", "300"), int),
         stt_provider=get("STT_PROVIDER", "openai").lower() or "openai",

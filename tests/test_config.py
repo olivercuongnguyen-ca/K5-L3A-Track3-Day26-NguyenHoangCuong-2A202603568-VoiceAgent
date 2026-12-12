@@ -74,3 +74,55 @@ def test_summary_never_leaks_api_key(base_env):
     rendered = repr(cfg) + str(cfg.summary())
     assert base_env["OPENAI_API_KEY"] not in rendered
     assert mask_secret("sk-replace_me") == "<chưa đặt>"
+
+
+GATEWAY = {"LLM_BASE_URL": "https://gateway.example/v1", "LLM_API_KEY": "sk-gateway-test-key"}
+
+
+def test_llm_gateway_key_is_separate_from_openai_key(base_env):
+    cfg = load_config({**base_env, **GATEWAY, "LLM_MODEL": "claude-haiku-5-5"})
+    cfg.validate()
+    assert cfg.uses_llm_gateway_key()
+    assert cfg.llm_key() == "sk-gateway-test-key"
+    # STT/TTS vẫn là OpenAI nên vẫn cần OPENAI_API_KEY.
+    assert cfg.required_providers() == {"openai"}
+    rendered = repr(cfg) + str(cfg.summary())
+    assert "sk-gateway-test-key" not in rendered
+    assert "LLM_API_KEY" in cfg.summary()
+
+
+def test_llm_gateway_alone_does_not_need_llm_provider_key(base_env):
+    env = {
+        **base_env,
+        **GATEWAY,
+        "OPENAI_API_KEY": "",
+        "STT_PROVIDER": "deepgram",
+        "DEEPGRAM_API_KEY": "dg-test",
+        "TTS_PROVIDER": "cartesia",
+        "CARTESIA_API_KEY": "ck-test",
+        "TTS_VOICE": "71a7ad14-091c-4e8e-a314-022ece01c121",
+    }
+    cfg = load_config(env)
+    cfg.validate()
+    assert cfg.required_providers() == {"deepgram", "cartesia"}
+
+
+def test_without_gateway_key_llm_uses_provider_key(base_env):
+    cfg = load_config({**base_env, "LLM_BASE_URL": "http://localhost:11434/v1"})
+    assert not cfg.uses_llm_gateway_key()
+    assert cfg.llm_key() == base_env["OPENAI_API_KEY"]
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"LLM_API_KEY": "sk-x"}, "LLM_API_KEY chỉ dùng cùng LLM_BASE_URL"),
+        (
+            {**GATEWAY, "LLM_PROVIDER": "anthropic", "ANTHROPIC_API_KEY": "sk-ant-x"},
+            "LLM_BASE_URL chỉ dùng với LLM_PROVIDER=openai",
+        ),
+    ],
+)
+def test_gateway_misconfiguration_is_reported(base_env, overrides, message):
+    with pytest.raises(ConfigError, match=message):
+        load_config({**base_env, **overrides}).validate()

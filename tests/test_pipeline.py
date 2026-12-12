@@ -91,3 +91,12 @@ def test_system_prompt_enforces_voice_and_grounding(base_env):
     assert "Mai" in prompt
     assert SEARCH_KNOWLEDGE in prompt
     assert "markdown" in prompt
+
+
+def test_llm_uses_gateway_key(base_env):
+    cfg = load_config(
+        {**base_env, "LLM_BASE_URL": "https://gateway.example/v1", "LLM_API_KEY": "sk-gw-key"}
+    )
+    llm = build_llm(cfg, "x")
+    assert "gateway.example" in str(llm._client.base_url)
+    assert llm._client.api_key == "sk-gw-key"

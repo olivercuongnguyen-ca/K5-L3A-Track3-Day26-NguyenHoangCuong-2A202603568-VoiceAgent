@@ -50,6 +50,10 @@ def cmd_check(args: argparse.Namespace) -> int:
             ok, detail = ping_provider(cfg, provider)
             failed += not ok
             print(f"{'✓' if ok else '✗'} {provider}: {detail}")
+        if cfg.uses_llm_gateway_key():
+            ok, detail = ping_llm_gateway(cfg)
+            failed += not ok
+            print(f"{'✓' if ok else '✗'} LLM gateway {cfg.llm_base_url}: {detail}")
         if failed:
             return 1
     print("Chạy: voice-agent run")
@@ -58,14 +62,14 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 def ping_provider(cfg, provider: str) -> tuple[bool, str]:
     """Gọi một API rẻ (liệt kê model) để xác nhận key dùng được. Không tốn token."""
-    import httpx
-
     key = cfg.api_key(provider)
     requests = {
         "openai": (
             (
                 cfg.llm_base_url.rstrip("/")
-                if cfg.llm_base_url and provider == cfg.llm_provider
+                if cfg.llm_base_url
+                and provider == cfg.llm_provider
+                and not cfg.uses_llm_gateway_key()
                 else "https://api.openai.com/v1"
             )
             + "/models",
@@ -82,10 +86,39 @@ def ping_provider(cfg, provider: str) -> tuple[bool, str]:
         ),
     }
     url, headers = requests[provider]
+    return _describe_status(*_get(url, headers))
+
+
+def ping_llm_gateway(cfg) -> tuple[bool, str]:
+    """Kiểm tra LLM_API_KEY với gateway và LLM_MODEL có trong danh sách model của gateway."""
+    url = cfg.llm_base_url.rstrip("/") + "/models"
+    status, body = _get(url, {"Authorization": f"Bearer {cfg.llm_api_key}"})
+    ok, detail = _describe_status(status, body)
+    if not ok:
+        return ok, detail
     try:
-        status = httpx.get(url, headers=headers, timeout=15).status_code
+        models = {m["id"] for m in body.json().get("data", [])}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return True, "key hợp lệ (không đọc được danh sách model)"
+    model = cfg.model_for("llm")
+    if models and model not in models:
+        return False, f"key hợp lệ nhưng gateway không có model {model!r}"
+    return True, f"key hợp lệ, có model {model!r}"
+
+
+def _get(url: str, headers: dict[str, str]):
+    import httpx
+
+    try:
+        response = httpx.get(url, headers=headers, timeout=15)
     except httpx.HTTPError as exc:
-        return False, f"không kết nối được ({exc.__class__.__name__})"
+        return None, exc
+    return response.status_code, response
+
+
+def _describe_status(status, body) -> tuple[bool, str]:
+    if status is None:
+        return False, f"không kết nối được ({body.__class__.__name__})"
     if status == 200:
         return True, "key hợp lệ"
     if status in (401, 403):
