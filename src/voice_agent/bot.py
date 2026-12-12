@@ -31,6 +31,7 @@ from pipecat.workers.runner import WorkerRunner
 
 from .config import AgentConfig, load_config
 from .knowledge import KnowledgeBase
+from .latency import attach_latency_observer
 from .prompts import build_system_prompt
 from .services import build_llm, build_stt, build_tts, build_vad
 from .tools import SEARCH_KNOWLEDGE, knowledge_tool_schema, make_knowledge_handler
@@ -70,10 +71,14 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
         ]
     )
 
+    # Bài nâng cao C: ghi latency mỗi lượt (ngừng nói -> bot phát tiếng) vào transcript.
+    latency_observer, latency_recorder = attach_latency_observer(cfg, transcript)
+
     worker = PipelineWorker(
         pipeline,
         # enable_metrics: log TTFB/processing time của STT, LLM, TTS -> dùng cho bảng latency.
         params=PipelineParams(enable_metrics=True, enable_usage_metrics=True),
+        observers=[latency_observer],
     )
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
     await runner.add_workers(worker)
@@ -104,6 +109,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
 
     @transport.event_handler("on_client_disconnected")
     async def on_client_disconnected(transport, client):
+        latency_recorder.flush()
         logger.info("Client disconnected — transcript: {}", transcript.path)
         await runner.cancel()
 
