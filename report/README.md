@@ -2,17 +2,16 @@
 
 ## Người nộp
 
-- Họ tên và MSSV (hoặc tên nhóm): Nguyễn Hoàng Cường — 2A202603568
+- Họ tên và MSSV (hoặc tên nhóm): Nguyễn Hoàng Cương — 2A202603568
 - Lớp (L3A / L3B): L3A
-- Domain đã chọn: Trợ lý hỏi đáp quy định lab Day 26 (deadline, nộp bài, chấm điểm, checkpoint,
-  cách chạy bot, sự cố thường gặp)
+- Domain đã chọn: Trợ lý hỏi đáp quy định lab Day 26 (deadline, nộp bài, chấm điểm, checkpoint, cách chạy bot, sự cố thường gặp)
 
 ## Video demo
 
 Dài 1–2 phút, có đủ: một câu trả lời đúng, một câu ngoài phạm vi bị từ chối, một lần ngắt lời bot.
 Đặt quyền *Bất kỳ ai có đường liên kết đều xem được*.
 
-Link video: <dán link Google Drive vào đây>
+Link video: <[dán link Google Drive vào đây](https://drive.google.com/file/d/1QNeyWEiJ_bpEdkW_ZtPvgAHpd9LHCopb/view?usp=sharing)>
 
 Kịch bản gợi ý: (1) *"Mấy giờ thì hết hạn nộp bài?"* → trả lời đúng; (2) *"Giá vàng hôm nay bao
 nhiêu?"* → từ chối; (3) *"Thang điểm chấm thế nào?"* rồi nói chen *"Thôi, bonus tối đa mấy
@@ -33,5 +32,4 @@ giả lập).
 | --- | --- |
 | Claude Code (Anthropic) | Viết lại tài liệu lab thành `knowledge/faq.md`, soạn `eval/questions.json`, code + test bài nâng cao C (`latency.py`, lệnh `voice-agent latency`), soạn khung `ARCHITECTURE.md` / `docs/EVALUATION.md` và phân tích lỗi retrieval offline |
 
-Số liệu latency, transcript và kết quả hỏi bằng giọng nói do mình tự đo khi chạy bot, không do AI
-tạo ra.
+Số liệu latency, transcript và kết quả hỏi bằng giọng nói do mình tự đo khi chạy bot, không do AI tạo ra.
