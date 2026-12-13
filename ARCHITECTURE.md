@@ -137,17 +137,17 @@ các câu trả lời 3 câu ngắn đều nằm gọn trong 150 token.
 | --- | --- | --- |
 | Câu hỏi ngoài tài liệu | Từ chối lịch sự, gợi ý chủ đề khác hoặc hỏi coach | Offline: 5/5 câu ngoài phạm vi trả `found=false` (`voice-agent eval`). Bằng giọng: *"Giá vàng hôm nay bao nhiêu?"* bị từ chối đúng ở cả 4 phiên tuning |
 | STT nghe sai / câu mơ hồ | Hỏi lại một câu ngắn | Một phần: `transcript-5ac37f71` STT ra chữ vô nghĩa → bot *"Bạn vui lòng nói lại câu hỏi rõ hơn"* (đúng). Nhưng `transcript-f6570247` STT nghe sai thành câu có nghĩa → LLM bịa, không hỏi lại (lỗi) → đã siết prompt (mục 3), kiểm tra lại bằng text: gọi tool 3/3 lần, không bịa |
-| Người dùng ngắt lời | Bot dừng phát ngay, nghe câu mới; lượt bị cắt ghi `interrupted=true` trong transcript, `voice-agent latency` đếm "bot bị ngắt" | TODO |
+| Người dùng ngắt lời | Bot dừng phát ngay, nghe câu mới; lượt bị cắt ghi `interrupted=true` trong transcript, `voice-agent latency` đếm "bot bị ngắt" | Có: `transcript-33ab8402` có 7 lượt `interrupted=true`, câu sau của người dùng vẫn được STT và trả lời bình thường. Phần lớn là tôi nói chen để chạy nhanh bộ eval, chưa quay riêng |
 | Provider lỗi 401/429/timeout | Phát hiện trước khi chạy: `voice-agent check --online` báo rõ lỗi; `voice-agent run` từ chối chạy khi thiếu key | Có: key giả → `✗ openai: key bị từ chối (HTTP 401)`, exit code 1. Lỗi giữa phiên chỉ hiện trong log terminal |
-| Người dùng im lặng lâu | Bot chờ, không tự nói; người dùng nói tiếp thì trả lời bình thường (chưa làm bài nâng cao D) | TODO |
+| Người dùng im lặng lâu | Bot chờ, không tự nói; người dùng nói tiếp thì trả lời bình thường (chưa làm bài nâng cao D) | Chưa kiểm tra riêng. Khoảng lặng dài nhất giữa hai lượt trong phiên eval là 38s (gồm cả lúc bot nói), bot không tự nói thêm; chưa có thử nghiệm im lặng có chủ đích |
 
 ## 6. Reproducibility
 
 - Python 3.12.16, `pipecat-ai` 1.18.0 (cài bằng `python -m pip install -e ".[dev]"`).
 - Model: STT `gpt-4o-transcribe`, LLM `gpt-4.1-mini`, TTS `gpt-realtime-2.1-mini` voice `marin`
   (cả ba dùng chung một `OPENAI_API_KEY`).
-- Phần cứng: MacBook Apple M1, macOS 15.0, Chrome, micro và loa/tai nghe: TODO.
-- Mạng khi đo latency: TODO (Wi-Fi/cáp, vị trí).
+- Phần cứng: MacBook Apple M1, macOS 15.0; micro và loa ngoài của máy, **không dùng tai nghe**.
+- Mạng khi đo latency: Wi-Fi, Hà Nội. Mọi lượt gọi OpenAI qua Internet nên số đo gồm cả độ trễ mạng đến máy chủ OpenAI ở nước ngoài.
 - Lệnh: `voice-agent check --online` → `voice-agent run` → mở `http://localhost:7860/client`
   → hỏi bộ câu ở mục 4 → `voice-agent latency`.
 - Kiểm tra offline: `ruff check . && pytest -q && voice-agent eval`.
